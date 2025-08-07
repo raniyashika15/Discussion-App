@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Discussion App</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f8f9fa;
+    }
+    .container {
+      display: flex;
+      height: 100vh;
+    }
+    .left-pane {
+      width: 35%;
+      background: #fff;
+      border-right: 1px solid #e0e0e0;
+      padding: 24px 12px;
+      overflow-y: auto;
+    }
+    .right-pane {
+      flex: 1;
+      background: #f4f6fb;
+      padding: 32px 32px 32px 32px;
+      overflow-y: auto;
+    }
+    .question-form, .response-form {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .question-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .question-item {
+      background: #f1f3f4;
+      border-radius: 6px;
+      padding: 14px 12px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .question-item:hover, .question-item.selected {
+      background: #e3e9f7;
+    }
+    .question-title {
+      font-weight: bold;
+      color: #222;
+      margin-bottom: 4px;
+    }
+    .question-content {
+      color: #444;
+      margin-bottom: 12px;
+    }
+    .responses-section {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      padding: 20px;
+      margin-top: 24px;
+    }
+    .response {
+      border-bottom: 1px solid #eee;
+      padding: 10px 0;
+    }
+    .response:last-child {
+      border-bottom: none;
+    }
+    .response-name {
+      font-weight: bold;
+      color: #007bff;
+    }
+    .resolve-btn {
+      margin-top: 16px;
+      background: #28a745;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 18px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .resolve-btn:hover {
+      background: #218838;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      color: #333;
+      font-size: 15px;
+    }
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 15px;
+      margin-bottom: 12px;
+      box-sizing: border-box;
+      resize: vertical;
+    }
+    textarea {
+      min-height: 60px;
+      max-height: 200px;
+    }
+    button[type="submit"] {
+      background: #007bff;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 18px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button[type="submit"]:hover {
+      background: #0056b3;
+    }
+    .no-questions {
+      color: #888;
+      text-align: center;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="left-pane">
+      <ul class="question-list" id="questionList"></ul>
+      <div class="no-questions" id="noQuestions">No questions yet.</div>
+    </div>
+    <div class="right-pane" id="rightPane">
+      <form class="question-form" id="questionForm">
+        <h2>Ask a Question</h2>
+        <label for="qTitle">Title <span style="color:red">*</span></label>
+        <input type="text" id="qTitle" required>
+        <label for="qBody">Question <span style="color:red">*</span></label>
+        <textarea id="qBody" required></textarea>
+        <button type="submit">Submit Question</button>
+      </form>
+    </div>
+  </div>
+  <script>
+    // Data
+    let questions = [];
+    let selectedQuestionIndex = null;
+
+    // DOM
+    const questionList = document.getElementById('questionList');
+    const rightPane = document.getElementById('rightPane');
+    const questionForm = document.getElementById('questionForm');
+    const noQuestions = document.getElementById('noQuestions');
+
+    // Render question list
+    function renderQuestionList() {
+      questionList.innerHTML = '';
+      if (questions.length === 0) {
+        noQuestions.style.display = 'block';
+      } else {
+        noQuestions.style.display = 'none';
+        questions.forEach((q, idx) => {
+          const li = document.createElement('li');
+          li.className = 'question-item' + (selectedQuestionIndex === idx ? ' selected' : '');
+          li.innerHTML = `<div class="question-title">${q.title}</div>`;
+          li.addEventListener('click', () => {
+            selectedQuestionIndex = idx;
+            renderQuestionList();
+            renderRightPane();
+          });
+          questionList.appendChild(li);
+        });
+      }
+    }
+
+    // Render right pane
+    function renderRightPane() {
+      rightPane.innerHTML = '';
+      if (selectedQuestionIndex === null) {
+        // Show question form
+        rightPane.appendChild(questionForm);
+        questionForm.reset();
+      } else {
+        // Show question, response form, and responses
+        const q = questions[selectedQuestionIndex];
+        const questionBox = document.createElement('div');
+        questionBox.className = 'question-form';
+        questionBox.innerHTML = `
+          <h2>${q.title}</h2>
+          <div class="question-content">${q.body}</div>
+          <button class="resolve-btn" id="resolveBtn">Resolve</button>
+        `;
+        rightPane.appendChild(questionBox);
+
+        // Response form
+        const responseForm = document.createElement('form');
+        responseForm.className = 'response-form';
+        responseForm.innerHTML = `
+          <h3>Post a Response</h3>
+          <label for="rName">Name <span style="color:red">*</span></label>
+          <input type="text" id="rName" required>
+          <label for="rComment">Comment <span style="color:red">*</span></label>
+          <textarea id="rComment" required></textarea>
+          <button type="submit">Submit Response</button>
+        `;
+        rightPane.appendChild(responseForm);
+
+        // Responses section
+        const responsesSection = document.createElement('div');
+        responsesSection.className = 'responses-section';
+        responsesSection.innerHTML = `<h3>Previous Answers</h3>`;
+        if (q.responses.length === 0) {
+          responsesSection.innerHTML += `<div style="color:#888;">No responses yet.</div>`;
+        } else {
+          q.responses.forEach(resp => {
+            const respDiv = document.createElement('div');
+            respDiv.className = 'response';
+            respDiv.innerHTML = `
+              <div class="response-name">${resp.name}</div>
+              <div class="response-comment">${resp.comment}</div>
+            `;
+            responsesSection.appendChild(respDiv);
+          });
+        }
+        rightPane.appendChild(responsesSection);
+
+        // Handle response form submit
+        responseForm.onsubmit = function(e) {
+          e.preventDefault();
+          const name = responseForm.querySelector('#rName').value.trim();
+          const comment = responseForm.querySelector('#rComment').value.trim();
+          if (!name || !comment) return;
+          q.responses.push({ name, comment });
+          renderRightPane();
+        };
+
+        // Handle resolve
+        document.getElementById('resolveBtn').onclick = function() {
+          questions.splice(selectedQuestionIndex, 1);
+          selectedQuestionIndex = null;
+          renderQuestionList();
+          renderRightPane();
+        };
+      }
+    }
+
+    // Handle question form submit
+    questionForm.onsubmit = function(e) {
+      e.preventDefault();
+      const title = document.getElementById('qTitle').value.trim();
+      const body = document.getElementById('qBody').value.trim();
+      if (!title || !body) return;
+      questions.push({ title, body, responses: [] });
+      selectedQuestionIndex = null;
+      renderQuestionList();
+      renderRightPane();
+    };
+
+    // Initial render
+    renderQuestionList();
+    renderRightPane();
+  </script>
+</body>
+</html>
